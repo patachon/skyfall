@@ -58,14 +58,29 @@ function impactBuffer(kind) {
     impacts.set(kind, buffer);
     return buffer;
 }
-function sound(event, distance = 0, rows = 0, stars = 0) {
-    if (muted || !window.AudioContext) return;
+function setPlayback(enabled) {
+    try {
+        if (navigator.audioSession)
+            navigator.audioSession.type = enabled ? 'playback' : 'auto';
+    } catch {} // Some browsers expose a read-only session.
+}
+function enableAudio() {
+    const Context = window.AudioContext || window.webkitAudioContext;
+    if (muted || !Context) return;
     if (!audio) {
-        audio = new AudioContext();
+        setPlayback(true);
+        audio = new Context();
         volume = audio.createGain();
         volume.connect(audio.destination);
     }
-    if (audio.state === 'suspended') audio.resume().catch(() => {});
+    if (audio.state === 'suspended' || audio.state === 'interrupted')
+        audio.resume().catch(() => {});
+    return true;
+}
+// Safari can require a completed touch even when pointerdown started play.
+$('board').addEventListener('touchend', enableAudio, { passive: true });
+function sound(event, distance = 0, rows = 0, stars = 0) {
+    if (!enableAudio()) return;
     const now = audio.currentTime;
     function hit(kind, level, delay = 0, speed = 1) {
         const source = audio.createBufferSource();
@@ -475,7 +490,10 @@ $('sound').onclick = () => {
         localStorage.skyMute = muted;
     } catch {}
     soundIcon();
-    if (volume) volume.gain.value = muted ? 0 : 1;
+    if (volume) {
+        volume.gain.value = muted ? 0 : 1;
+        setPlayback(!muted);
+    }
     sound('button');
     $('sound').blur();
 };

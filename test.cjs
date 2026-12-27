@@ -7,12 +7,23 @@ server.listen(0,'127.0.0.1',async()=>{
  for(const mobile of [false,true]){
  const context=await browser.newContext({viewport:mobile?{width:375,height:667}:{width:1200,height:800},hasTouch:mobile,isMobile:mobile})
  const p=await context.newPage()
+ if(mobile)await p.addInitScript(()=>{
+   Object.defineProperty(navigator,'audioSession',{value:{type:'auto'}})
+ })
  p.on('pageerror',console.error)
  await p.goto('http://127.0.0.1:'+server.address().port)
  await p.evaluate(()=>navigator.serviceWorker.ready.then(()=>true))
  await p.screenshot({path:mobile?'phone.png':'desktop.png'})
  await p.click('#action')
  if(mobile){
+   assert.equal(await p.evaluate(()=>navigator.audioSession.type),'playback')
+   await p.evaluate(async()=>{
+     await audio.suspend()
+     Object.defineProperty(audio,'state',{configurable:true,value:'interrupted'})
+   })
+   await p.tap('#board')
+   await p.evaluate(()=>{delete audio.state})
+   await p.waitForFunction(()=>audio.state==='running',null,{timeout:3000})
    assert.equal(await p.locator('[data-key]').count(),0)
    const session=await context.newCDPSession(p)
    const box=await p.locator('#board').boundingBox()
@@ -60,6 +71,7 @@ server.listen(0,'127.0.0.1',async()=>{
    ['chip','clack','crack','star','tap','thud'])
  await p.click('#sound')
  assert.equal(await p.evaluate(()=>volume.gain.value),0)
+ if(mobile)assert.equal(await p.evaluate(()=>navigator.audioSession.type),'auto')
  await p.click('#sound')
  assert.equal(await p.evaluate(()=>volume.gain.value),1)
  await p.emulateMedia({reducedMotion:'reduce'})
