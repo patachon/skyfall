@@ -1,3 +1,4 @@
+$('version').textContent = skyfallVersion;
 const shapes = [
     '1111',    // I
     '11./.11', // Z

@@ -13,6 +13,8 @@ server.listen(0,'127.0.0.1',async()=>{
  p.on('pageerror',console.error)
  await p.goto('http://127.0.0.1:'+server.address().port)
  await p.evaluate(()=>navigator.serviceWorker.ready.then(()=>true))
+ assert.equal(await p.locator('#version').isVisible(),true)
+ assert.ok(await p.evaluate(async()=>await caches.has('skyfall-'+document.querySelector('#version').textContent)))
  await p.screenshot({path:mobile?'phone.png':'desktop.png'})
  await p.click('#action')
  if(mobile){
@@ -96,6 +98,7 @@ server.listen(0,'127.0.0.1',async()=>{
  await p.click('#action')
  assert.equal(await p.evaluate(()=>score),0)
  await context.setOffline(true);await p.reload()
+ assert.match(await p.locator('#version').innerText(),/^v\d+$/)
  assert.equal(await p.evaluate(()=>state),'ready')
  assert.ok(await p.evaluate(()=>best>=300))
  await context.close()
