@@ -15,8 +15,23 @@ server.listen(0,'127.0.0.1',async()=>{
  await p.evaluate(()=>navigator.serviceWorker.ready.then(()=>true))
  assert.equal(await p.locator('#version').isVisible(),true)
  assert.ok(await p.evaluate(async()=>await caches.has('skyfall-'+document.querySelector('#version').textContent)))
+ assert.ok(await p.evaluate(()=>grid.length===20 && grid.every(row=>row.length===10)))
+ if(mobile){
+   for(const [width,height] of [[390,844],[430,932],[320,568],[375,667]]){
+     await p.setViewportSize({width,height})
+     assert.ok(await p.evaluate(()=>{
+       const rect=board.getBoundingClientRect()
+       return rect.width>innerWidth*.60 && rect.bottom<innerHeight &&
+         document.documentElement.scrollHeight<=innerHeight &&
+         [...document.querySelectorAll('aside > *')].every(el=>
+           el.scrollWidth<=el.clientWidth && el.getBoundingClientRect().bottom<rect.top)
+     }),`Phone layout at ${width}x${height}`)
+   }
+ }
  await p.screenshot({path:mobile?'phone.png':'desktop.png'})
  await p.click('#action')
+ assert.deepEqual(await p.evaluate(()=>[grid.length,grid[0].length,board.width,board.height]),[20,10,600,1200])
+ assert.ok(await p.evaluate(()=>document.documentElement.scrollHeight<=innerHeight))
  if(mobile){
    assert.equal(await p.evaluate(()=>navigator.audioSession.type),'playback')
    await p.evaluate(async()=>{
@@ -41,12 +56,14 @@ server.listen(0,'127.0.0.1',async()=>{
    await p.waitForTimeout(350)
    assert.equal(await p.evaluate(()=>visualViewport.scale),1)
    const box=await p.locator('#board').boundingBox()
-   const step=box.width/9
+   assert.ok(box.width>=240 && Math.abs(box.height-2*box.width)<1)
+   const step=box.width/10
    const x=box.x+box.width/2, y=box.y+box.height/2
+   const touch=(type,touchPoints)=>session.send('Input.dispatchTouchEvent',{type,touchPoints})
+   const dragTo=(dx,dy)=>touch('touchMove',[{x:x+dx*step,y:y+dy*step}])
    async function swipe(dx,dy){
-     const touch=(type,touchPoints)=>session.send('Input.dispatchTouchEvent',{type,touchPoints})
      await touch('touchStart',[{x,y}])
-     await touch('touchMove',[{x:x+dx*step,y:y+dy*step}])
+     await dragTo(dx,dy)
      await touch('touchEnd',[])
    }
    await p.evaluate(()=>{piece=make(4,false);render()})
@@ -59,7 +76,20 @@ server.listen(0,'127.0.0.1',async()=>{
    await swipe(0,2)
    assert.equal(await p.evaluate(()=>score),2)
    await swipe(0,-3)
-   assert.equal(await p.evaluate(()=>grid.flat().filter(Boolean).length),4)
+   assert.equal(await p.evaluate(()=>grid.flat().filter(Boolean).length),0)
+   assert.equal(await p.evaluate(()=>score),2)
+   assert.deepEqual(await p.evaluate(()=>piece.cells),[[1,1],[0,0],[0,1],[0,2]])
+   await touch('touchStart',[{x,y}])
+   await dragTo(0,1)
+   await p.waitForFunction(()=>score===3,null,{timeout:1000})
+   await dragTo(1,3)
+   await p.waitForFunction(()=>score===5,null,{timeout:1000})
+   assert.equal(await p.evaluate(()=>piece.x),2)
+   await dragTo(-1,3)
+   await touch('touchEnd',[])
+   assert.deepEqual(await p.evaluate(()=>[piece.x,score]),[2,5])
+   await swipe(-1,0)
+   assert.deepEqual(await p.evaluate(()=>[piece.x,score]),[1,5])
  }
  else await p.keyboard.press('Space')
  assert.ok(await p.evaluate(()=>score>0))
@@ -68,19 +98,19 @@ server.listen(0,'127.0.0.1',async()=>{
  await p.click('#action')
  await p.emulateMedia({reducedMotion:'no-preference'})
  assert.deepEqual(await p.evaluate(()=>{
- grid=Array.from({length:H},empty);grid[15].fill(1);grid[15].fill(0,2,6)
- piece=make(1,true);piece.y=15;score=0;move('Space')
+ grid=Array.from({length:H},empty);grid[H-1].fill(1).fill(0,3,7)
+ piece=make(1,true);piece.y=H-1;score=0;move('Space')
  return [score,clearing.shards.length]
- }),[300,81])
+ }),[300,90])
  await p.waitForFunction(()=>!clearing)
  assert.deepEqual(await p.evaluate(()=>{
-   grid[13][0]=5
-   for(const y of [14,15])grid[y].fill(2).fill(0,3,5)
-   piece=make(3,false);piece.y=14;move('Space')
+   grid[H-3][0]=5
+   for(const y of [H-2,H-1])grid[y].fill(2).fill(0,4,6)
+   piece=make(3,false);piece.y=H-2;move('Space')
    return [score,lines,clearing.shards.length]
- }),[700,3,162])
+ }),[700,3,180])
  await p.waitForFunction(()=>!clearing)
- assert.equal(await p.evaluate(()=>grid[15][0]),5)
+ assert.equal(await p.evaluate(()=>grid[H-1][0]),5)
  assert.deepEqual(await p.evaluate(()=>[...impacts.keys()].sort()),
    ['chip','clack','crack','star','tap','thud'])
  await p.click('#sound')
@@ -90,8 +120,8 @@ server.listen(0,'127.0.0.1',async()=>{
  assert.equal(await p.evaluate(()=>volume.gain.value),1)
  await p.emulateMedia({reducedMotion:'reduce'})
  assert.equal(await p.evaluate(()=>{
-   grid[15].fill(1).fill(0,2,6)
-   piece=make(1,false);piece.y=15;move('Space')
+   grid[H-1].fill(1).fill(0,3,7)
+   piece=make(1,false);piece.y=H-1;move('Space')
    return clearing
  }),null)
  assert.deepEqual(await p.evaluate(()=>shapes.map((_,i)=>{

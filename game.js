@@ -12,8 +12,8 @@ const shapes = [
     '1../111', // J
     '..1/111', // L
 ];
-const W = 9,
-    H = 16,
+const W = 10,
+    H = 20,
     empty = () => Array(W).fill(0);
 const ctx = $('board').getContext('2d'),
     preview = $('next').getContext('2d');
@@ -241,7 +241,7 @@ function lock(dropDistance = 0) {
 }
 function render() {
     ctx.fillStyle = '#1d1c39';
-    ctx.fillRect(0, 0, 540, 960);
+    ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
     grid.forEach((row, y) =>
         row.forEach((v, x) => {
             ctx.fillStyle = '#262544';
@@ -447,6 +447,7 @@ board.onpointerdown = (e) => {
         y: e.clientY,
         step: board.getBoundingClientRect().width / W,
         dragged: false,
+        softDropping: false,
     };
 };
 function drag(e) {
@@ -454,19 +455,19 @@ function drag(e) {
     if (!g || g.id !== e.pointerId) return;
     const dx = e.clientX - g.x, dy = e.clientY - g.y;
     if (Math.max(Math.abs(dx), Math.abs(dy)) > 8) g.dragged = true;
-    const horizontal = Math.abs(dx) > Math.abs(dy);
-    const delta = horizontal ? dx : dy;
-    if (Math.abs(delta) < g.step * 0.65) return;
-    if (!horizontal && dy < 0) {
-        if (-dy >= Math.max(32, g.step * 1.5)) move('Space');
-        return;
+    const threshold = g.step * 0.65;
+    if (dy >= threshold) {
+        g.dragged = true;
+        g.softDropping = true;
+        const rows = Math.round(dy / g.step);
+        for (let i = 0; i < rows; i++) move('ArrowDown');
+        g.y += rows * g.step;
+    } else if (!g.softDropping && Math.abs(dx) >= threshold) {
+        g.dragged = true;
+        const columns = Math.round(Math.abs(dx) / g.step);
+        for (let i = 0; i < columns; i++) move(dx < 0 ? 'ArrowLeft' : 'ArrowRight');
+        g.x += Math.sign(dx) * columns * g.step;
     }
-    g.dragged = true;
-    const steps = Math.round(delta / g.step);
-    const key = horizontal ? (dx < 0 ? 'ArrowLeft' : 'ArrowRight') : 'ArrowDown';
-    for (let i = 0; i < Math.abs(steps); i++) move(key);
-    if (horizontal) g.x += steps * g.step;
-    else g.y += steps * g.step;
 }
 board.onpointermove = drag;
 board.onpointerup = (e) => {
@@ -527,11 +528,11 @@ grid = Array.from({ length: H }, empty);
 grid.splice(
     -5,
     5,
-    [4, 0, 0, 0, 0, 0, 2, 2, 0],
-    [4, 4, 0, 0, 0, 0, 0, 2, 2],
-    [4, 3, 3, 0, 0, 0, 5, 5, 6],
-    [0, 3, -3, 0, 0, 5, 5, 0, 6],
-    [1, 1, 1, 1, 0, 0, 0, 6, 6],
+    [4, 0, 0, 0, 0, 0, 0, 2, 2, 0],
+    [4, 4, 0, 0, 0, 0, 0, 0, 2, 2],
+    [4, 3, 3, 0, 0, 0, 0, 5, 5, 6],
+    [0, 3, -3, 0, 0, 0, 5, 5, 0, 6],
+    [1, 1, 1, 1, 0, 0, 0, 0, 6, 6],
 );
 piece = make(4, false);
 piece.y = 3;

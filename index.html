@@ -18,7 +18,7 @@
 <main>
 <h1><canvas id="logo" width="348" height="66" aria-label="Skyfall">Skyfall</canvas></h1>
 <section>
-<div class="frame"><canvas id="board" width="540" height="960" aria-label="Falling block playfield"></canvas>
+<div class="frame"><canvas id="board" width="600" height="1200" aria-label="Falling block playfield"></canvas>
 <div id="overlay" hidden></div></div>
 <aside>
 <div class="panel score"><label>Score</label><strong id="score">0</strong><div class="best"><span>★ Best</span><b id="best">0</b></div></div>
@@ -28,13 +28,13 @@
 </aside>
 </section>
 <footer><span><kbd>←</kbd><kbd>→</kbd> Move</span><span><kbd>↑</kbd> Rotate</span><span><kbd>↓</kbd> Soft drop</span><span><kbd>Space</kbd> Drop</span><span><kbd>P</kbd> Pause</span></footer>
-<div class="gestures">Tap to rotate &middot; Drag to move<br>Drag down to lower &middot; Swipe up to drop</div>
+<div class="gestures">Tap to rotate &middot; Drag to move<br><span>Drag down to lower</span></div>
 </main>
 <dialog id="helpBox"><h2>How to play</h2>
 <p>Fit the falling pieces together. Fill a row to clear it and collect any stars inside. Keep the stack below the top!</p>
 <p>Clear several rows together for 100 × rows² × level points. Each star adds 200 × level. Every eight lines, the pieces fall faster.</p>
 <p>Use ← → to move, ↑ to rotate, ↓ to hurry and Space to drop. Press P to pause.</p>
-<p>Tap the board to rotate. Drag sideways to move or down to lower the piece. Swipe up to drop instantly.</p>
+<p>Tap the board to rotate. Drag sideways to move or down to lower the piece.</p>
 <button id="close">Got it</button></dialog>
 <script src="version.js"></script>
 <script src="art.js"></script>
