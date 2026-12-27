@@ -1,1 +1,1 @@
-const skyfallVersion = 'v7'
+const skyfallVersion = 'v8'

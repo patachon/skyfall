@@ -518,7 +518,7 @@ addEventListener('beforeinstallprompt', (e) => {
         $('install').hidden = true;
     };
 });
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js');
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' });
 grid = Array.from({ length: H }, empty);
 grid.splice(
     -5,

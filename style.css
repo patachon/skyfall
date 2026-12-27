@@ -30,7 +30,7 @@ button:focus-visible{outline:3px solid #fff}
 #action,#close{background:#ff7993;color:#301e42;box-shadow:inset 0 .18em #ffadba,inset 0 -.19em #da5079,0 .27em var(--ink);font-size:1.22em}
 footer{margin:1.6em auto 0;gap:1.35em;font-size:.77em;text-shadow:0 2px 2px #241f49}
 kbd{display:inline-block;min-width:1.75em;padding:.26em .33em;margin-right:.2em;text-align:center;background:#39375e;border:1px solid #9a96bf;border-radius:.35em;box-shadow:0 2px #16152b;font:bold 1em monospace}
-nav{position:absolute;top:18px;right:20px;gap:10px}
+nav{position:absolute;top:max(18px,env(safe-area-inset-top));right:max(20px,env(safe-area-inset-right));gap:10px}
 nav button{height:40px;min-width:40px;font-size:19px;display:grid;place-items:center;padding:0 .4em;border-width:3px}
 svg{width:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
 .gestures{display:none}
@@ -45,10 +45,10 @@ footer{display:none}
 .gestures{display:block;margin-top:1.2em;text-align:center;font-size:1.1em;line-height:1.5;text-shadow:0 2px 3px #211e40}
 }
 @media(max-width:740px){
-nav{top:10px;right:10px;gap:6px}
+nav{top:max(10px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right));gap:6px}
 nav button{font-size:15px;height:34px;min-width:34px}
 #install{position:fixed;left:10px}
 h1{width:16em;margin-bottom:1.2em}
 main{padding-top:3.5em}
 }
-#version{position:fixed;bottom:calc(8px + env(safe-area-inset-bottom));right:calc(12px + env(safe-area-inset-right));font: bold 12px monospace;color:#dedaff;text-shadow:0 1px 3px #211e40;pointer-events:none}
+#version{font:bold 15px monospace;color:#ffdf75;background:var(--ink);padding:5px 9px;border-radius:6px}
