@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#292748">
+<title>Skyfall • Block Puzzle</title>
+<link rel="manifest" href="app.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+<canvas id="sky" aria-hidden="true"></canvas>
+<nav>
+<button id="install" hidden>Install</button>
+<button id="sound" aria-label="Mute sound"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3z" fill="currentColor"/><path id="waves" d="M16 8q4 4 0 8m3-11q7 7 0 14"/></svg></button>
+<button id="help" aria-label="How to play">?</button>
+</nav>
+<main>
+<h1><canvas id="logo" width="348" height="66" aria-label="Skyfall">Skyfall</canvas></h1>
+<section>
+<div class="frame"><canvas id="board" width="540" height="960" aria-label="Falling block playfield"></canvas>
+<div id="overlay" hidden></div></div>
+<aside>
+<div class="panel score"><label>Score</label><strong id="score">0</strong><div class="best"><span>★ Best</span><b id="best">0</b></div></div>
+<div class="panel stats"><div><label>Level</label><strong id="level">01</strong></div><div><label>Lines</label><strong id="lines">00</strong></div></div>
+<div class="panel next"><label>Next</label><canvas id="next" width="300" height="192"></canvas></div>
+<button id="action">▶ Play</button>
+</aside>
+</section>
+<footer><span><kbd>←</kbd><kbd>→</kbd> Move</span><span><kbd>↑</kbd> Rotate</span><span><kbd>↓</kbd> Soft drop</span><span><kbd>Space</kbd> Drop</span><span><kbd>P</kbd> Pause</span></footer>
+<div class="touch"><button data-key="ArrowLeft" aria-label="Left">←</button><button data-key="ArrowRight" aria-label="Right">→</button><button data-key="ArrowUp" aria-label="Rotate">↻</button><button data-key="ArrowDown" aria-label="Soft drop">↓</button><button data-key="Space" aria-label="Drop">⤓</button></div>
+</main>
+<dialog id="helpBox"><h2>How to play</h2>
+<p>Fit the falling pieces together. Fill a row to clear it and collect any stars inside. Keep the stack below the top!</p>
+<p>Clear several rows together for 100 × rows² × level points. Each star adds 200 × level. Every eight lines, the pieces fall faster.</p>
+<p>Use ← → to move, ↑ to rotate, ↓ to hurry and Space to drop. Press P to pause. On touchscreens use the buttons below the board.</p>
+<button id="close">Got it</button></dialog>
+<script src="art.js"></script>
+<script src="game.js"></script>
+</html>
+
