@@ -28,18 +28,82 @@ try {
     best = Number(localStorage.skyBest) || 0;
     muted = localStorage.skyMute === 'true';
 } catch {}
-function beep(freq, ms = 75) {
+let volume, lastSlide = -Infinity;
+const impacts = new Map();
+// A short burst of surface noise excites several unevenly spaced resonances.
+function impactBuffer(kind) {
+    if (impacts.has(kind)) return impacts.get(kind);
+    const [pitch, decay, grit] = {
+        tap: [780, 0.009, 0.55],
+        clack: [470, 0.016, 0.65],
+        thud: [145, 0.035, 0.45],
+        crack: [1050, 0.012, 1.4],
+        chip: [1760, 0.022, 0.36],
+        star: [1520, 0.075, 0.08],
+    }[kind];
+    const rate = audio.sampleRate;
+    const buffer = audio.createBuffer(1, Math.ceil(rate * decay * 6), rate);
+    const samples = buffer.getChannelData(0);
+    let noise = 0;
+    for (let i = 0; i < samples.length; i++) {
+        const t = i / rate;
+        const phase = 2 * Math.PI * pitch * t;
+        const envelope = Math.exp(-t / decay);
+        noise += (Math.random() * 2 - 1 - noise) * Math.min(1, pitch / 1700 + 0.22);
+        const body = Math.sin(phase) + 0.52 * Math.sin(phase * 2.37)
+            + 0.29 * Math.sin(phase * 4.11) * envelope;
+        samples[i] = Math.min(1, t * 5000) * envelope *
+            (0.46 * body + grit * noise * Math.exp(-t / 0.006));
+    }
+    impacts.set(kind, buffer);
+    return buffer;
+}
+function sound(event, distance = 0, rows = 0, stars = 0) {
     if (muted || !window.AudioContext) return;
-    audio ??= new AudioContext();
-    const o = audio.createOscillator(),
-        v = audio.createGain();
-    o.frequency.value = freq;
-    o.type = 'triangle';
-    v.gain.setValueAtTime(0.12, audio.currentTime);
-    v.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + ms / 1000);
-    o.connect(v).connect(audio.destination);
-    o.start();
-    o.stop(audio.currentTime + ms / 1000);
+    if (!audio) {
+        audio = new AudioContext();
+        volume = audio.createGain();
+        volume.connect(audio.destination);
+    }
+    if (audio.state === 'suspended') audio.resume().catch(() => {});
+    const now = audio.currentTime;
+    function hit(kind, level, delay = 0, speed = 1) {
+        const source = audio.createBufferSource();
+        const gain = audio.createGain();
+        source.buffer = impactBuffer(kind);
+        source.playbackRate.value = speed * (0.95 + Math.random() * 0.1);
+        gain.gain.value = level;
+        source.connect(gain).connect(volume);
+        source.start(now + delay);
+    }
+    if (event === 'slide') {
+        if (now - lastSlide < 0.055) return;
+        lastSlide = now;
+        hit('tap', 0.055, 0, 0.8);
+    } else if (event === 'rotate') {
+        hit('clack', 0.16);
+        hit('tap', 0.09, 0.032);
+    } else if (event === 'land') {
+        const force = Math.min(1, distance / 12);
+        hit('thud', 0.26 + force * 0.19);
+        hit('clack', 0.12 + force * 0.09, 0.008, 0.8);
+        if (!rows) return;
+        // The flash ends after 60 ms. Smaller fragments bounce and settle later.
+        const start = reducedMotion.matches ? 0 : 0.06;
+        hit('crack', 0.24, start, 0.6);
+        for (let i = 0; i < 8 + rows * 3; i++) {
+            const t = Math.random();
+            hit(i % 3 ? 'crack' : 'chip', 0.14 - t * 0.1,
+                start + t * t * 0.25, 0.7 + Math.random() * 0.75);
+        }
+        if (stars) hit('star', 0.12, start + 0.09);
+        if (!reducedMotion.matches) hit('thud', 0.18, clearDuration / 1000, 0.85);
+    } else if (event === 'over') {
+        for (let i = 0; i < 4; i++)
+            hit('thud', 0.28 - i * 0.04, 0.09 + i * 0.095, 0.95 - i * 0.13);
+    } else {
+        hit('tap', 0.13);
+    }
 }
 function make(id, star = Math.random() < 0.28) {
     const cells = [];
@@ -75,7 +139,62 @@ function distance() {
 function level() {
     return 1 + Math.floor(lines / 8);
 }
-function lock() {
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const clearDuration = 360;
+let clearing = null;
+function breakRows(full) {
+    const shards = [];
+    const rows = [];
+    let fall = 0;
+    for (let y = H - 1; y >= 0; y--) {
+        const row = grid[y];
+        const broken = full.includes(row);
+        rows.push({ row, y, broken, fall });
+        if (!broken) continue;
+        fall++;
+        row.forEach((value, x) => {
+            for (let i = 0; i < 9; i++) {
+                const dx = i % 3 - 1, dy = Math.floor(i / 3) - 1;
+                shards.push({
+                    x: x * 60 + 30 + dx * 18,
+                    y: y * 60 + 30 + dy * 18,
+                    vx: dx * 58 + Math.random() * 90 - 45,
+                    vy: dy * 40 - 65 - Math.random() * 120,
+                    color: value < 0 && i === 4 ? '#fffce0' : '#' + palette[Math.abs(value)],
+                });
+            }
+        });
+    }
+    clearing = { rows, shards, age: 0 };
+}
+function drawBreak() {
+    const { rows, shards, age } = clearing;
+    const t = Math.max(0, (age - 60) / (clearDuration - 60));
+    const drop = Math.max(0, 2 * t - 1) ** 2;
+    for (const { row, y, broken, fall } of rows) {
+        if (broken && t > 0) continue;
+        const top = Math.round((y + fall * drop) * 60);
+        row.forEach((v, x) => {
+            if (v) tile(ctx, x * 60, top, Math.abs(v), v < 0);
+            if (broken) {
+                ctx.fillStyle = '#fffce099';
+                ctx.fillRect(x * 60 + 3, top + 3, 54, 54);
+            }
+        });
+    }
+    if (!t) return;
+    const size = Math.round(17 * (1 - t * t));
+    for (const s of shards) {
+        const x = Math.round(s.x + s.vx * t - size / 2);
+        const y = Math.round(s.y + s.vy * t + 170 * t * t - size / 2);
+        ctx.fillStyle = s.color;
+        ctx.fillRect(x, y, size, size);
+        ctx.fillStyle = '#ffffff66';
+        ctx.fillRect(x, y, size, Math.min(3, size));
+    }
+}
+function lock(dropDistance = 0) {
+    gesture = null;
     const multi = level();
     piece.cells.forEach(
         ([x, y], i) =>
@@ -85,17 +204,19 @@ function lock() {
     const full = grid.filter((row) => row.every(Boolean));
     const n = full.length,
         stars = full.flat().filter((v) => v < 0).length;
+    if (n && !reducedMotion.matches) breakRows(full);
     grid = grid.filter((row) => row.includes(0));
     while (grid.length < H) grid.unshift(empty());
     score += multi * (100 * n * n + 200 * stars);
     lines += n;
-    beep(n ? (stars ? 1040 : 780) : 150, n ? 240 : 85);
+    sound('land', dropDistance, n, stars);
     piece = next;
     next = drawPiece();
     elapsed = ground = 0;
     if (!fits(piece)) {
+        clearing = null;
         state = 'over';
-        beep(80, 400);
+        sound('over');
     }
 }
 function render() {
@@ -105,10 +226,11 @@ function render() {
         row.forEach((v, x) => {
             ctx.fillStyle = '#262544';
             ctx.fillRect(x * 60 + 1, y * 60 + 1, 58, 58);
-            if (v) tile(ctx, x * 60, y * 60, Math.abs(v), v < 0);
+            if (v && !clearing) tile(ctx, x * 60, y * 60, Math.abs(v), v < 0);
         }),
     );
-    if (state !== 'over') {
+    if (clearing) drawBreak();
+    else if (state !== 'over') {
         const d = distance();
         piece.cells.forEach(([x, y], i) => {
             if (d)
@@ -178,12 +300,13 @@ function toggle() {
         next = drawPiece();
     }
     state = state === 'playing' ? 'paused' : 'playing';
+    gesture = null;
     held.clear();
-    beep(520);
+    sound('button');
     render();
 }
 function move(key) {
-    if (state !== 'playing') return;
+    if (state !== 'playing' || clearing) return;
     if (key === 'ArrowUp') {
         const max = Math.max(...piece.cells.map((c) => c[1]));
         const p = {
@@ -205,7 +328,7 @@ function move(key) {
                 piece = p;
                 p.x += dx;
                 p.y += dy;
-                beep(380);
+                sound('rotate');
                 break;
             }
         }
@@ -213,7 +336,7 @@ function move(key) {
         const d = distance();
         piece.y += d;
         score += 2 * d;
-        lock();
+        lock(d);
     } else if (key === 'ArrowDown') {
         if (fits(piece, 0, 1)) {
             piece.y++;
@@ -222,7 +345,10 @@ function move(key) {
         }
     } else {
         const dx = key === 'ArrowLeft' ? -1 : 1;
-        if (fits(piece, dx)) piece.x += dx;
+        if (fits(piece, dx)) {
+            piece.x += dx;
+            sound('slide');
+        }
     }
     render();
 }
@@ -238,7 +364,11 @@ let last = performance.now();
 function tick(now) {
     const dt = Math.min(now - last, 100);
     last = now;
-    if (state === 'playing') {
+    if (state === 'playing' && clearing) {
+        clearing.age += dt;
+        if (clearing.age >= clearDuration) clearing = null;
+        render();
+    } else if (state === 'playing') {
         for (const [k, t] of held)
             if (now >= t) {
                 move(k);
@@ -284,17 +414,50 @@ addEventListener('keydown', (e) => {
     }
 });
 addEventListener('keyup', (e) => held.delete(e.code));
-for (const b of document.querySelectorAll('[data-key]')) {
-    b.onpointerdown = (e) => {
-        e.preventDefault();
-        b.setPointerCapture(e.pointerId);
-        press(b.dataset.key);
+const board = $('board');
+let gesture = null;
+board.onpointerdown = (e) => {
+    if (!e.isPrimary || e.pointerType === 'mouse') return;
+    if (state === 'ready') toggle();
+    if (state !== 'playing' || clearing) return;
+    board.setPointerCapture(e.pointerId);
+    gesture = {
+        id: e.pointerId,
+        x: e.clientX,
+        y: e.clientY,
+        step: board.getBoundingClientRect().width / W,
+        dragged: false,
     };
-    b.onlostpointercapture = () => held.delete(b.dataset.key);
-    b.onclick = (e) => {
-        if (e.detail === 0) move(b.dataset.key);
-    };
+};
+function drag(e) {
+    const g = gesture;
+    if (!g || g.id !== e.pointerId) return;
+    const dx = e.clientX - g.x, dy = e.clientY - g.y;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) > 8) g.dragged = true;
+    const horizontal = Math.abs(dx) > Math.abs(dy);
+    const delta = horizontal ? dx : dy;
+    if (Math.abs(delta) < g.step * 0.65) return;
+    if (!horizontal && dy < 0) {
+        if (-dy >= Math.max(32, g.step * 1.5)) move('Space');
+        return;
+    }
+    g.dragged = true;
+    const steps = Math.round(delta / g.step);
+    const key = horizontal ? (dx < 0 ? 'ArrowLeft' : 'ArrowRight') : 'ArrowDown';
+    for (let i = 0; i < Math.abs(steps); i++) move(key);
+    if (horizontal) g.x += steps * g.step;
+    else g.y += steps * g.step;
 }
+board.onpointermove = drag;
+board.onpointerup = (e) => {
+    drag(e);
+    if (gesture?.id !== e.pointerId) return;
+    if (!gesture.dragged) move('ArrowUp');
+    gesture = null;
+};
+board.onpointercancel = board.onlostpointercapture = (e) => {
+    if (gesture?.id === e.pointerId) gesture = null;
+};
 $('action').onclick = () => {
     toggle();
     $('action').blur();
@@ -312,7 +475,8 @@ $('sound').onclick = () => {
         localStorage.skyMute = muted;
     } catch {}
     soundIcon();
-    beep(620);
+    if (volume) volume.gain.value = muted ? 0 : 1;
+    sound('button');
     $('sound').blur();
 };
 function pause() {
