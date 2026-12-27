@@ -28,6 +28,18 @@ server.listen(0,'127.0.0.1',async()=>{
    await p.waitForFunction(()=>audio.state==='running',null,{timeout:3000})
    assert.equal(await p.locator('[data-key]').count(),0)
    const session=await context.newCDPSession(p)
+   assert.equal(await p.evaluate(()=>document.dispatchEvent(new Event('gesturestart',{cancelable:true}))),false)
+   for(const offset of [20,45,80,120]){
+     await session.send('Input.dispatchTouchEvent',{
+       type:offset===20?'touchStart':'touchMove',
+       touchPoints:[{x:180-offset,y:80},{x:180+offset,y:80}]
+     })
+   }
+   await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
+   await p.touchscreen.tap(180,80)
+   await p.touchscreen.tap(180,80)
+   await p.waitForTimeout(350)
+   assert.equal(await p.evaluate(()=>visualViewport.scale),1)
    const box=await p.locator('#board').boundingBox()
    const step=box.width/9
    const x=box.x+box.width/2, y=box.y+box.height/2

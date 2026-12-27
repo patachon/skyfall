@@ -1,4 +1,8 @@
 $('version').textContent = skyfallVersion;
+// Safari can allow pinch zoom despite the viewport settings.
+if (navigator.maxTouchPoints > 0) {
+    document.addEventListener('gesturestart', e => e.preventDefault(), { passive: false });
+}
 const shapes = [
     '1111',    // I
     '11./.11', // Z
